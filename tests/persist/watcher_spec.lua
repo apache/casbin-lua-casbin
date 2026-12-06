@@ -22,6 +22,19 @@ local WatcherUpdatable = require("src.persist.WatcherUpdatable")
 local Enforcer = require("src.main.Enforcer")
 local path = os.getenv("PWD") or io.popen("cd"):read()
 
+-- copyPolicy copies the example policy to a temporary file, so that savePolicy doesn't rewrite the example.
+local function copyPolicy()
+    local src = assert(io.open(path .. "/examples/rbac_policy.csv", "rb"))
+    local content = src:read("*a")
+    src:close()
+
+    local tmp = os.tmpname()
+    local dst = assert(io.open(tmp, "wb"))
+    dst:write(content)
+    dst:close()
+    return tmp
+end
+
 describe("Watcher test", function ()
     local SampleWatcher = {}
     setmetatable(SampleWatcher, Watcher)
@@ -40,7 +53,8 @@ describe("Watcher test", function ()
 
     it("setWatcher test", function ()
         local model  = path .. "/examples/rbac_model.conf"
-        local policy  = path .. "/examples/rbac_policy.csv"
+        local policy  = copyPolicy()
+        finally(function() os.remove(policy) end)
 
         local e = Enforcer:new(model, policy)
         e:setWatcher(SampleWatcher)
@@ -70,7 +84,8 @@ describe("WatcherEx test", function ()
 
     it("setWatcherEx test", function ()
         local model  = path .. "/examples/rbac_model.conf"
-        local policy  = path .. "/examples/rbac_policy.csv"
+        local policy  = copyPolicy()
+        finally(function() os.remove(policy) end)
 
         local e = Enforcer:new(model, policy)
         e:setWatcher(SampleWatcherEx)
@@ -96,7 +111,8 @@ describe("WatcherUpdatable test", function ()
 
     it("setWatcherUpdatable test", function ()
         local model  = path .. "/examples/rbac_model.conf"
-        local policy  = path .. "/examples/rbac_policy.csv"
+        local policy  = copyPolicy()
+        finally(function() os.remove(policy) end)
 
         local e = Enforcer:new(model, policy)
         e:setWatcher(SampleWatcherUpdatable)
