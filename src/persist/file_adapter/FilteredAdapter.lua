@@ -86,7 +86,13 @@ function FilteredAdapter:loadFilteredPolicyFile(model, filter)
     local f = assert(io.open(self.filePath,"r"))
 
     if f then
+        local first = true
         for rawLine in f:lines() do
+            if first then
+                -- Skip the UTF-8 byte order mark that some editors write at the start.
+                rawLine = rawLine:gsub("^\239\187\191", "")
+                first = false
+            end
             local line = Util.trim(rawLine)
             if self:filterLine(line, filter) == false then
                 Adapter.loadPolicyLine(line, model)

@@ -170,4 +170,28 @@ describe("FileAdapter tests", function()
         fe:loadFilteredPolicy(filter)
         assert.are.same({{"bob", 'say "hi", "x"', "write, all"}}, fe:GetPolicy())
     end)
+
+    it("test loadPolicy skips the UTF-8 byte order mark", function ()
+        local Enforcer = require("src.main.Enforcer")
+        local FilteredAdapter = require("src.persist.file_adapter.FilteredAdapter")
+        local Filter = require("src.persist.file_adapter.Filter")
+
+        local bom_policy_path = os.tmpname()
+        local out = assert(io.open(bom_policy_path, "wb"))
+        out:write("\239\187\191p, alice, data1, read\r\ng, bob, alice\r\n")
+        out:close()
+
+        local e = Enforcer:new(rbac_path, bom_policy_path)
+        assert.is.True(e:enforce("alice", "data1", "read"))
+        assert.is.True(e:enforce("bob", "data1", "read"))
+
+        local filter = {}
+        setmetatable(filter, Filter)
+        filter.P = {"alice"}
+        filter.G = {}
+        local fe = Enforcer:new(rbac_path, FilteredAdapter:new(bom_policy_path))
+        fe:loadFilteredPolicy(filter)
+        os.remove(bom_policy_path)
+        assert.are.same({{"alice", "data1", "read"}}, fe:GetPolicy())
+    end)
 end)
