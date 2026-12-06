@@ -50,8 +50,12 @@ function Adapter.loadPolicyLine(line, model)
     for i = 2, #tokens do
         table.insert(rules, tokens[i])
     end
+    local policyKey = Util.policyKey(rules)
+    if model.model[sec][key].policyMap[policyKey] then
+        return -- skip duplicated policy
+    end
     table.insert(model.model[sec][key].policy, rules)
-    model.model[sec][key].policyMap[Util.policyKey(rules)] = #model.model[sec][key].policy
+    model.model[sec][key].policyMap[policyKey] = #model.model[sec][key].policy
 end
 
 --[[

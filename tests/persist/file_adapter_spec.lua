@@ -194,4 +194,30 @@ describe("FileAdapter tests", function()
         os.remove(bom_policy_path)
         assert.are.same({{"alice", "data1", "read"}}, fe:GetPolicy())
     end)
+
+    it("test loadPolicy skips duplicate rules", function ()
+        local Enforcer = require("src.main.Enforcer")
+        local FilteredAdapter = require("src.persist.file_adapter.FilteredAdapter")
+        local Filter = require("src.persist.file_adapter.Filter")
+
+        local dup_policy_path = os.tmpname()
+        local out = assert(io.open(dup_policy_path, "wb"))
+        out:write("p, alice, data1, read\np, bob, data2, write\np, alice, data1, read\ng, bob, alice\ng, bob, alice\n")
+        out:close()
+
+        local e = Enforcer:new(rbac_path, dup_policy_path)
+        assert.are.same({{"alice", "data1", "read"}, {"bob", "data2", "write"}}, e:GetPolicy())
+        assert.are.same({{"bob", "alice"}}, e:GetGroupingPolicy())
+        assert.is.True(e:RemovePolicy("alice", "data1", "read"))
+        assert.is.False(e:enforce("alice", "data1", "read"))
+
+        local filter = {}
+        setmetatable(filter, Filter)
+        filter.P = {"alice"}
+        filter.G = {}
+        local fe = Enforcer:new(rbac_path, FilteredAdapter:new(dup_policy_path))
+        fe:loadFilteredPolicy(filter)
+        os.remove(dup_policy_path)
+        assert.are.same({{"alice", "data1", "read"}}, fe:GetPolicy())
+    end)
 end)
