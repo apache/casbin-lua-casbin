@@ -66,6 +66,11 @@ describe("FileAdapter tests", function()
         f:loadPolicy(m)
         f:savePolicy(m, save_policy_path)
 
+        local saved = assert(io.open(save_policy_path, "rb"))
+        local text = saved:read("*a")
+        saved:close()
+        assert.is.Nil(text:find("\r", 1, true))
+
         local new_file_adapter = FileAdapter:new(save_policy_path)
         local new_model = Model:new()
         new_model:loadModel(rbac_path)

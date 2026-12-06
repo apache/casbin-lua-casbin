@@ -75,7 +75,7 @@ function FileAdapter:savePolicy(model, saveToFilePath)
         end
     end
 
-    local f = assert(io.open(filePath,"w"))
+    local f = assert(io.open(filePath,"wb"))
     f:write(table.concat(lines))
     f:close()
 end
