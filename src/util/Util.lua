@@ -38,6 +38,27 @@ function Util.policyLine(ptype, rule)
     return Util.arrayToString(fields)
 end
 
+-- policyKey returns the policyMap key of a rule: the fields joined by commas, with backslashes
+-- and commas inside a field escaped by a backslash, so that different rules never share a key.
+function Util.policyKey(rule)
+    local escape = false
+    for _, field in ipairs(rule) do
+        if string.find(field, "[\\,]") then
+            escape = true
+            break
+        end
+    end
+    if not escape then
+        return table.concat(rule, ",")
+    end
+
+    local fields = {}
+    for i, field in ipairs(rule) do
+        fields[i] = (string.gsub(field, "[\\,]", "\\%0"))
+    end
+    return table.concat(fields, ",")
+end
+
 -- arrayToString convert table of strings to one string
 function Util.arrayToString(rule)
     local str = ""

@@ -299,7 +299,7 @@ function Model:sortPoliciesBySubjectHierarchy()
             return p1 > p2
         end)
         for i, policy in pairs(assertion.policy) do
-            assertion.policyMap[table.concat(policy, ",")] = i
+            assertion.policyMap[Util.policyKey(policy)] = i
         end
     end
     return nil
@@ -323,7 +323,7 @@ function Model:sortPoliciesByPriority()
         return a[ast.priorityIndex] < b[ast.priorityIndex]
         end)
         for i,policy in pairs(ast.policy) do
-            ast.policyMap[table.concat(policy,",")]=i
+            ast.policyMap[Util.policyKey(policy)]=i
         end
      end
 end

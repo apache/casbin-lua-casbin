@@ -192,7 +192,7 @@ end
     * @return whether the rule exists.
 ]]
 function Policy:hasPolicy(sec, ptype, rule)
-    if self.model[sec][ptype].policyMap[table.concat(rule,",")] == nil then
+    if self.model[sec][ptype].policyMap[Util.policyKey(rule)] == nil then
         return false
     else
         return true
@@ -228,7 +228,7 @@ end
 function Policy:addPolicy(sec, ptype, rule)
     if not self:hasPolicy(sec, ptype, rule) then
         table.insert(self.model[sec][ptype].policy, rule)
-        self.model[sec][ptype].policyMap[table.concat(rule,",")] = #self.model[sec][ptype].policy
+        self.model[sec][ptype].policyMap[Util.policyKey(rule)] = #self.model[sec][ptype].policy
         if sec == "p" and self.model[sec][ptype].priorityIndex > 0 then
             local idxInsert=tonumber(rule[self.model[sec][ptype].priorityIndex])
             if rule[self.model[sec][ptype].priorityIndex]~= nil then
@@ -237,7 +237,7 @@ function Policy:addPolicy(sec, ptype, rule)
                     local idx=tonumber(self.model[sec][ptype].policy[i+1][self.model[sec][ptype].priorityIndex])
                     if idx < idxInsert then
                         self.model[sec][ptype].policy[i+1] = self.model[sec][ptype].policy[i]
-                        self.model[sec][ptype].policyMap[table.concat(self.model[sec][ptype].policy[i+1], ",")] = i+1
+                        self.model[sec][ptype].policyMap[Util.policyKey(self.model[sec][ptype].policy[i+1])] = i+1
                     else
                         i = j
                         break
@@ -245,7 +245,7 @@ function Policy:addPolicy(sec, ptype, rule)
                     i = j
                 end
                 self.model[sec][ptype].policy[i] = rule
-                self.model[sec][ptype].policyMap[table.concat(rule,",")] = i
+                self.model[sec][ptype].policyMap[Util.policyKey(rule)] = i
             end
         end
         return true
@@ -293,11 +293,11 @@ end
 ]]
 function Policy:updatePolicy(sec, ptype, oldRule, newRule)
     if not self:hasPolicy(sec, ptype, oldRule) then return false end
-    local key = table.concat(oldRule,",")
+    local key = Util.policyKey(oldRule)
     local index = self.model[sec][ptype].policyMap[key]
     self.model[sec][ptype].policy[index] = newRule
     self.model[sec][ptype].policyMap[key] = nil
-    local tempKey = table.concat(newRule,",")
+    local tempKey = Util.policyKey(newRule)
     self.model[sec][ptype].policyMap[tempKey] = index
     return true
 end
@@ -313,7 +313,7 @@ function Policy:updatePolicies(sec, ptype, oldRules, newRules)
     local indexes = {}
     local seen = {}
     for i, oldRule in ipairs(oldRules) do
-        local index = ast.policyMap[table.concat(oldRule, ",")]
+        local index = ast.policyMap[Util.policyKey(oldRule)]
         if index == nil or seen[index] then
             return false
         end
@@ -322,11 +322,11 @@ function Policy:updatePolicies(sec, ptype, oldRules, newRules)
     end
 
     for _, oldRule in ipairs(oldRules) do
-        ast.policyMap[table.concat(oldRule, ",")] = nil
+        ast.policyMap[Util.policyKey(oldRule)] = nil
     end
     for i, newRule in ipairs(newRules) do
         ast.policy[indexes[i]] = newRule
-        ast.policyMap[table.concat(newRule, ",")] = indexes[i]
+        ast.policyMap[Util.policyKey(newRule)] = indexes[i]
     end
 
     return true
@@ -353,13 +353,13 @@ function Policy:updateFilteredPolicies(sec, ptype, fieldIndex, fieldValues,newRu
         if matched then
             table.insert(effects, rule)
             table.insert(tmp, newRules[newRulesIndex])
-            local tempKey1 = table.concat(newRules[newRulesIndex],",")
+            local tempKey1 = Util.policyKey(newRules[newRulesIndex])
             self.model[sec][ptype].policyMap[tempKey1] = #tmp
             newRulesIndex = newRulesIndex+1
             res = true
         else
             table.insert(tmp, rule)
-            local tempKey = table.concat(rule,",")
+            local tempKey = Util.policyKey(rule)
             self.model[sec][ptype].policyMap[tempKey] = #tmp
         end
     end
@@ -380,13 +380,13 @@ end
 ]]
 function Policy:removePolicy(sec, ptype, rule)
     if self:hasPolicy(sec,ptype,rule) then
-        local key = table.concat(rule,",")
+        local key = Util.policyKey(rule)
         local index = self.model[sec][ptype].policyMap[key]
         table.remove(self.model[sec][ptype].policy, index)
         self.model[sec][ptype].policyMap[key] = nil
         local length = #self.model[sec][ptype].policy
         for i=index, length, 1 do
-            local tempKey = table.concat(self.model[sec][ptype].policy[i],",")
+            local tempKey = Util.policyKey(self.model[sec][ptype].policy[i])
             self.model[sec][ptype].policyMap[tempKey] = i
         end
         return true
@@ -456,7 +456,7 @@ function Policy:removeFilteredPolicy(sec, ptype, fieldIndex, fieldValues)
             res = true
         else
             table.insert(tmp, rule)
-            local tempKey = table.concat(rule,",")
+            local tempKey = Util.policyKey(rule)
             self.model[sec][ptype].policyMap[tempKey] = #tmp
         end
     end

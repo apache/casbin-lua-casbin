@@ -108,6 +108,23 @@ describe("model tests", function()
         assert.is.False(m:removePolicy("p", "p", rule))
     end)
 
+    it("test policies with commas in fields are distinct", function ()
+        local m = Model:new()
+        m:loadModel(basic_path)
+
+        local rules = {{"a,b", "c", "read"}, {"a", "b,c", "read"}, {"a\\", "b,c", "read"}, {"a", "\\b,c", "read"}}
+        for _, rule in ipairs(rules) do
+            assert.is.False(m:hasPolicy("p", "p", rule))
+            assert.is.True(m:addPolicy("p", "p", rule))
+        end
+
+        assert.is.True(m:removePolicy("p", "p", rules[1]))
+        assert.is.False(m:hasPolicy("p", "p", rules[1]))
+        for i = 2, #rules do
+            assert.is.True(m:hasPolicy("p", "p", rules[i]))
+        end
+    end)
+
     it("test removePoliciesWithEffected", function ()
         local m = Model:new()
         m:loadModel(basic_path)
