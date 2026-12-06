@@ -51,7 +51,7 @@ function Adapter.loadPolicyLine(line, model)
         table.insert(rules, tokens[i])
     end
     table.insert(model.model[sec][key].policy, rules)
-    model.model[sec][key].policyMap[table.concat(rules, ",")] = #model.model[sec][key].policy
+    model.model[sec][key].policyMap[Util.policyKey(rules)] = #model.model[sec][key].policy
 end
 
 --[[
