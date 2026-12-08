@@ -415,11 +415,39 @@ end
     * @return effected.
 ]]
 function Policy:removePoliciesWithEffected(sec, ptype, rules)
-    local effected={}
-    for _,rule in pairs(rules) do
-        if self:removePolicy(sec,ptype,rule) then
-            table.insert(effected,rule)
+    local effected = {}
+    local assertion = self.model[sec][ptype]
+    local removed = {}
+    local first
+    for _, rule in pairs(rules) do
+        local index = assertion.policyMap[Util.policyKey(rule)]
+        if index and not removed[index] then
+            removed[index] = true
+            if not first or index < first then
+                first = index
+            end
+            table.insert(effected, rule)
         end
+    end
+    if not first then
+        return effected
+    end
+
+    local policy = assertion.policy
+    local length = #policy
+    local size = first - 1
+    for i = first, length do
+        local rule = policy[i]
+        if removed[i] then
+            assertion.policyMap[Util.policyKey(rule)] = nil
+        else
+            size = size + 1
+            policy[size] = rule
+            assertion.policyMap[Util.policyKey(rule)] = size
+        end
+    end
+    for i = length, size + 1, -1 do
+        policy[i] = nil
     end
     return effected
 end

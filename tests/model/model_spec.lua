@@ -150,6 +150,58 @@ describe("model tests", function()
         assert.is.False(m:removePolicy("p", "p", removeList[3]))
     end)
 
+    it("test removePoliciesWithEffected matches removePolicy", function ()
+        math.randomseed(0)
+        local rules = {}
+        for i = 1, 300 do
+            rules[i] = {"u" .. math.random(50), "r" .. math.random(20)}
+        end
+        for _ = 1, 20 do
+            local bulk = Model:new()
+            bulk:loadModel(rbac_path)
+            local loop = Model:new()
+            loop:loadModel(rbac_path)
+            bulk:addPolicies("g", "g", rules)
+            loop:addPolicies("g", "g", rules)
+
+            local victims = {}
+            for i = 1, math.random(60) do
+                victims[i] = rules[math.random(#rules)]
+            end
+            table.insert(victims, {"missing", "rule"})
+
+            local effected = {}
+            for _, rule in ipairs(victims) do
+                if loop:removePolicy("g", "g", rule) then
+                    table.insert(effected, rule)
+                end
+            end
+            assert.are.same(effected, bulk:removePoliciesWithEffected("g", "g", victims))
+            assert.are.same(loop:getPolicy("g", "g"), bulk:getPolicy("g", "g"))
+            for _, rule in ipairs(rules) do
+                assert.are.equal(loop:hasPolicy("g", "g", rule), bulk:hasPolicy("g", "g", rule))
+            end
+
+            local remaining = {}
+            for i, rule in ipairs(bulk:getPolicy("g", "g")) do
+                remaining[i] = rule
+            end
+            for _, rule in ipairs(remaining) do
+                assert.is.True(bulk:removePolicy("g", "g", rule))
+            end
+            assert.are.equal(0, #bulk:getPolicy("g", "g"))
+        end
+    end)
+
+    it("test addPolicies returns false when nothing is added", function ()
+        local m = Model:new()
+        m:loadModel(basic_path)
+
+        local rules = {{'admin', 'data1', 'read'}}
+        assert.is.True(m:addPolicies("p", "p", rules))
+        assert.is.False(m:addPolicies("p", "p", rules))
+    end)
+
     it("test addRolePolicy", function ()
         local m = Model:new()
         m:loadModel(rbac_path)
