@@ -261,7 +261,7 @@ end
     * @return succeeds or not.
 ]]
 function Policy:addPolicies(sec, ptype, rules)
-    return self:addPoliciesWithAffected(sec, ptype, rules) ~= 0
+    return #self:addPoliciesWithAffected(sec, ptype, rules) ~= 0
 end
 
 --[[
