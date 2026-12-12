@@ -18,6 +18,26 @@ local socket = require("socket")
 local Enforcer = require("src.main.Enforcer")
 local path = os.getenv("PWD") or io.popen("cd"):read()
 
+-- measure calls f until it has run for at least 1 second, like testing.B in Go.
+local function measure(f)
+    local n = 1
+    while true do
+        local x = socket.gettime()*1000
+        for i = 1, n do
+            f(i)
+        end
+        x = socket.gettime()*1000 - x
+        if x >= 1000 or n >= 100000000 then
+            return x, n
+        end
+        if x < 1 then
+            n = n * 100
+        else
+            n = math.max(n + 1, math.min(n * 100, math.floor(n * 1200 / x)))
+        end
+    end
+end
+
 local function rawEnforce(sub, obj, act)
     local policy = {{"alice", "data1", "read"}, {"bob", "data2", "write"}}
     for _, rule in pairs(policy) do
@@ -29,140 +49,123 @@ local function rawEnforce(sub, obj, act)
 end
 
 local function benchmarkRaw()
-    local x = socket.gettime()*1000
-    for i = 1, 10000 do
+    return measure(function()
         rawEnforce("alice", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 10000
+    end)
 end
 
 local function benchmarkBasicModel()
     local e = Enforcer:new(path .. "/examples/basic_model.conf", path .. "/examples/basic_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 10000 do
+    return measure(function()
         _ = e:enforce("alice", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 10000
+    end)
 end
 
 local function benchmarkRBACModel()
     local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/rbac_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 10000 do
+    return measure(function()
         _ = e:enforce("alice", "data2", "read")
+    end)
+end
+
+local function benchmarkRBACModelSizes(roles, resources, users)
+    local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/empty_policy.csv")
+    e:enableLog(false)
+
+    local pPolicies = {}
+    for i = 0, roles - 1 do
+        table.insert(pPolicies, {"group-has-a-very-long-name-"..tostring(i), "data-has-a-very-long-name-"..tostring(i % resources), "read"})
     end
-    x = socket.gettime()*1000 - x
-    return x, 10000
+    e:AddPolicies(pPolicies)
+
+    local gPolicies = {}
+    for i = 0, users - 1 do
+        table.insert(gPolicies, {"user-has-a-very-long-name-"..tostring(i), "group-has-a-very-long-name-"..tostring(i % roles)})
+    end
+    e:AddGroupingPolicies(gPolicies)
+
+    -- Alternate between things a user can access and things they cannot.
+    local enforcements = {}
+    for i = 0, 16 do
+        local userNum = math.floor(users / 17) * i
+        local roleNum = userNum % roles
+        local resourceNum = roleNum % resources
+        if i % 2 == 0 then
+            resourceNum = (resourceNum + 1) % resources
+        end
+        table.insert(enforcements, {"user-has-a-very-long-name-"..tostring(userNum), "data-has-a-very-long-name-"..tostring(resourceNum), "read"})
+    end
+
+    return measure(function(i)
+        local r = enforcements[(i - 1) % #enforcements + 1]
+        _ = e:enforce(r[1], r[2], r[3])
+    end)
+end
+
+local function benchmarkRBACModelSizesSmall()
+    return benchmarkRBACModelSizes(100, 10, 1000)
+end
+
+local function benchmarkRBACModelSizesMedium()
+    return benchmarkRBACModelSizes(1000, 100, 10000)
+end
+
+local function benchmarkRBACModelSizesLarge()
+    return benchmarkRBACModelSizes(10000, 1000, 100000)
+end
+
+local function benchmarkRBACModelScale(roles, users, sub, obj)
+    local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/empty_policy.csv")
+    e:enableLog(false)
+
+    local pPolicies = {}
+    for i = 0, roles - 1 do
+        table.insert(pPolicies, {"group"..tostring(i), "data"..tostring(math.floor(i / 10)), "read"})
+    end
+    e:AddPolicies(pPolicies)
+
+    local gPolicies = {}
+    for i = 0, users - 1 do
+        table.insert(gPolicies, {"user"..tostring(i), "group"..tostring(math.floor(i / 10))})
+    end
+    e:AddGroupingPolicies(gPolicies)
+
+    return measure(function()
+        _ = e:enforce(sub, obj, "read")
+    end)
 end
 
 local function benchmarkRBACModelSmall()
-    local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/empty_policy.csv")
-    e:enableLog(false)
-
-    local pPolicies = {}
-    -- 100 roles, 10 resources.
-    for i = 1, 100 do
-        table.insert(pPolicies, {"group"..tostring(i), "data"..tostring(i%10), "read"})
-    end
-
-    e:AddPolicies(pPolicies)
-
-    -- 1000 users.
-    local gPolicies = {}
-    for i = 1, 1000 do
-        table.insert(gPolicies, {"user"..tostring(i), "group"..tostring(i%10)})
-    end
-
-    e:AddGroupingPolicies(gPolicies)
-
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
-        _ = e:enforce("user501", "data9", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    -- 100 roles, 10 resources, 1000 users.
+    return benchmarkRBACModelScale(100, 1000, "user501", "data9")
 end
 
 local function benchmarkRBACModelMedium()
-    local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/empty_policy.csv")
-    e:enableLog(false)
-
-    local pPolicies = {}
-    -- 1000 roles, 100 resources.
-    for i = 1, 1000 do
-        table.insert(pPolicies, {"group"..tostring(i), "data"..tostring(i%100), "read"})
-    end
-
-    e:AddPolicies(pPolicies)
-
-    local gPolicies = {}
-    -- 10000 users.
-    for i = 1, 10000 do
-        table.insert(gPolicies, {"user"..tostring(i), "group"..tostring(i%10)})
-    end
-
-    e:AddGroupingPolicies(gPolicies)
-
-    local x = socket.gettime()*1000
-    for i = 1, 100 do
-        _ = e:enforce("user5001", "data99", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 100
+    -- 1000 roles, 100 resources, 10000 users.
+    return benchmarkRBACModelScale(1000, 10000, "user5001", "data99")
 end
 
 local function benchmarkRBACModelLarge()
-    local e = Enforcer:new(path .. "/examples/rbac_model.conf", path .. "/examples/empty_policy.csv")
-    e:enableLog(false)
-
-    local pPolicies = {}
-    -- 10000 roles, 1000 resources.
-    for i = 1, 10000 do
-        table.insert(pPolicies, {"group"..tostring(i), "data"..tostring(i%1000), "read"})
-    end
-
-    e:AddPolicies(pPolicies)
-
-    local gPolicies = {}
-    -- 100000 users.
-    for i = 1, 100000 do
-        table.insert(gPolicies, {"user"..tostring(i), "group"..tostring(i%10)})
-    end
-
-    e:AddGroupingPolicies(gPolicies)
-
-    local x = socket.gettime()*1000
-    for i = 1, 10 do
-        _ = e:enforce("user50001", "data999", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 10
+    -- 10000 roles, 1000 resources, 100000 users.
+    return benchmarkRBACModelScale(10000, 100000, "user50001", "data999")
 end
 
 local function benchmarkRBACModelWithResourceRoles()
     local e = Enforcer:new(path .. "/examples/rbac_with_resource_roles_model.conf", path .. "/examples/rbac_with_resource_roles_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    end)
 end
 
 local function benchmarkRBACModelWithDomains()
     local e = Enforcer:new(path .. "/examples/rbac_with_domains_model.conf", path .. "/examples/rbac_with_domains_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", "domain1", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    end)
 end
 
 local function benchmarkABACModel()
@@ -171,116 +174,78 @@ local function benchmarkABACModel()
 
     local data1 = {["Name"] = "data1", ["Owner"] = "alice"}
 
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", data1, "read")
+    end)
+end
+
+local function benchmarkABACRuleModel()
+    local e = Enforcer:new(path .. "/examples/abac_rule_model.conf", path .. "/examples/empty_policy.csv")
+    e:enableLog(false)
+
+    local sub = {["Name"] = "alice", ["Age"] = 18}
+    local policies = {}
+    for i = 0, 999 do
+        table.insert(policies, {"r.sub.Age > 20", "data"..tostring(i), "read"})
     end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    e:AddPolicies(policies)
+
+    return measure(function()
+        _ = e:enforce(sub, "data100", "read")
+    end)
 end
 
 local function benchmarkKeyMatchModel()
     local e = Enforcer:new(path .. "/examples/keymatch_model.conf", path .. "/examples/keymatch_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", "/alice_data/resource1", "GET")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    end)
 end
 
 local function benchmarkRBACModelWithDeny()
     local e = Enforcer:new(path .. "/examples/rbac_with_deny_model.conf", path .. "/examples/rbac_with_deny_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    end)
 end
 
 local function benchmarkPriorityModel()
     local e = Enforcer:new(path .. "/examples/priority_model.conf", path .. "/examples/priority_policy.csv")
     e:enableLog(false)
-    local x = socket.gettime()*1000
-    for i = 1, 1000 do
+    return measure(function()
         _ = e:enforce("alice", "data1", "read")
-    end
-    x = socket.gettime()*1000 - x
-    return x, 1000
+    end)
 end
 
 local function runBenchmark()
-    local t, o
-    local time = {}
-    local ops = {}
-    local benchName = {}
+    local benchmarks = {
+        {"Raw", benchmarkRaw},
+        {"Basic Model", benchmarkBasicModel},
+        {"RBAC Model", benchmarkRBACModel},
+        {"RBAC Model Sizes small", benchmarkRBACModelSizesSmall},
+        {"RBAC Model Sizes medium", benchmarkRBACModelSizesMedium},
+        {"RBAC Model Sizes large", benchmarkRBACModelSizesLarge},
+        {"RBAC Model Small", benchmarkRBACModelSmall},
+        {"RBAC Model Medium", benchmarkRBACModelMedium},
+        {"RBAC Model Large", benchmarkRBACModelLarge},
+        {"RBAC Model with Resources", benchmarkRBACModelWithResourceRoles},
+        {"RBAC Model with Domains", benchmarkRBACModelWithDomains},
+        {"ABAC Model", benchmarkABACModel},
+        {"ABAC Rule Model", benchmarkABACRuleModel},
+        {"KeyMatch Model", benchmarkKeyMatchModel},
+        {"RBAC Model with Deny", benchmarkRBACModelWithDeny},
+        {"Priority Model", benchmarkPriorityModel},
+    }
 
-    t, o = benchmarkRaw()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "Raw")
-
-    t, o = benchmarkBasicModel()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "Basic Model")
-
-    t, o = benchmarkRBACModel()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model")
-
-    t, o = benchmarkRBACModelSmall()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model Small")
-
-    t, o = benchmarkRBACModelMedium()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model Medium")
-
-    t, o = benchmarkRBACModelLarge()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model Large")
-
-    t, o = benchmarkRBACModelWithResourceRoles()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model with Resources")
-
-    t, o = benchmarkRBACModelWithDomains()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model with Domains")
-
-    t, o = benchmarkABACModel()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "ABAC Model")
-
-    t, o = benchmarkKeyMatchModel()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "KeyMatch Model")
-
-    t, o = benchmarkRBACModelWithDeny()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "RBAC Model with Deny")
-
-    t, o = benchmarkPriorityModel()
-    table.insert(time, t)
-    table.insert(ops, o)
-    table.insert(benchName, "Priority Model")
-
+    local filter = os.getenv("BENCH")
     print("Benchmark:")
-    for k, v in pairs(benchName) do
-        print(v .. ":", "\tTotal ops = " .. tostring(ops[k]), "\tTime per op = " .. string.format("%.4f ms", time[k]/ops[k]))
+    for _, b in ipairs(benchmarks) do
+        if not filter or string.find(b[1], filter, 1, true) then
+            local t, o = b[2]()
+            print(b[1] .. ":", "\tTotal ops = " .. tostring(o), "\tTime per op = " .. string.format("%.4f ms", t/o))
+        end
     end
 end
 

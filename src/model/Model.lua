@@ -301,6 +301,7 @@ function Model:sortPoliciesBySubjectHierarchy()
         for i, policy in pairs(assertion.policy) do
             assertion.policyMap[Util.policyKey(policy)] = i
         end
+        assertion.policyVersion = (assertion.policyVersion or 0) + 1
     end
     return nil
 end
@@ -325,6 +326,7 @@ function Model:sortPoliciesByPriority()
         for i,policy in pairs(ast.policy) do
             ast.policyMap[Util.policyKey(policy)]=i
         end
+        ast.policyVersion = (ast.policyVersion or 0) + 1
      end
 end
 

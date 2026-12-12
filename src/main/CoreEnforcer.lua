@@ -17,6 +17,7 @@
 
 local DefaultEffector = require("src.effect.DefaultEffector")
 local Effect = require("src.effect.Effect")
+local MatcherIndex = require("src.main.MatcherIndex")
 local FunctionMap = require("src.model.FunctionMap")
 local Model = require("src.model.Model")
 local Adapter = require("src.persist.Adapter")
@@ -498,8 +499,25 @@ function CoreEnforcer:enforceEx(...)
     expString = Util.replaceInOfMatcher(expString)
     local compiledExpression = luaxp.compile(expString)
 
-    if policyLen ~=0 then
-        for i, pvals in pairs(self.model.model["p"]["p"].policy) do
+    local rules = self.model.model["p"]["p"].policy
+    local candidates
+    if policyLen >= MatcherIndex.minPolicySize and not hasEval and compiledExpression and not self.disableMatcherIndex
+        and (self.eft == nil or self.eft == DefaultEffector or getmetatable(self.eft) == DefaultEffector) then
+        candidates = MatcherIndex.candidates(self, expString, rvals)
+    end
+    if candidates then
+        -- The rules left out cannot match, so the effector decides as if the candidates were the whole policy.
+        local policy = rules
+        rules = {}
+        for k, i in ipairs(candidates) do
+            rules[k] = policy[i]
+        end
+    end
+
+    if candidates and #candidates == 0 then
+        table.insert(policyEffects, Effect.INDETERMINATE)
+    elseif policyLen ~=0 then
+        for i, pvals in pairs(rules) do
             if #pTokens ~= #pvals then
                 error("invalid policy size")
             end
@@ -583,6 +601,9 @@ function CoreEnforcer:enforceEx(...)
     end
     
     local finalResult, explainIndex = DefaultEffector:mergeEffects(self.model.model["e"]["e"].value, policyEffects)
+    if candidates and explainIndex ~= -1 then
+        explainIndex = candidates[explainIndex]
+    end
 
     local explainPolicy = {}
 

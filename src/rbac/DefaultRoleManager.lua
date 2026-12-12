@@ -111,6 +111,9 @@ function DefaultRoleManager:createRole(name, domain)
     
     if not self.allRoles[key] then
         self.allRoles[key] = role
+        if type(name) ~= "string" or type(domain) ~= "string" or string.find(name, "::", 1, true) or string.find(domain, "::", 1, true) then
+            self.ambiguousKeys = true
+        end
     end
 
     return self.allRoles[key]
@@ -119,6 +122,7 @@ end
 --  * clear clears all stored data and resets the role manager to the initial state.
 function DefaultRoleManager:clear()
     self.allRoles = {}
+    self.ambiguousKeys = nil
 end
 
 --[[
@@ -244,6 +248,51 @@ function DefaultRoleManager:hasLink(name1, name2, ...)
     end
     
     return false
+end
+
+--[[
+     * getLinkedRoles returns name and every role that name inherits, that is,
+     * exactly the names n for which hasLink(name, n, domain) is true. Unlike
+     * hasLink, it creates no roles. It returns nil when a matching function is
+     * set, or when a name or domain holds "::" and role keys can be ambiguous.
+]]
+function DefaultRoleManager:getLinkedRoles(name, domain)
+    domain = domain or ""
+    if self.matchingFunc or self.domainMatchingFunc or self.ambiguousKeys
+        or string.find(name, "::", 1, true) or string.find(domain, "::", 1, true) then
+        return nil
+    end
+
+    local res = {name}
+    local key = name
+    if domain ~= "" then
+        key = domain .. "::" .. name
+    end
+    local role = self.allRoles[key]
+    if not role then
+        return res
+    end
+
+    -- Role:hasRole checks the direct roles once more after the level reaches 0.
+    local seen = {[name] = true}
+    local current = {role}
+    for _ = 0, math.max(self.maxHierarchyLevel, 0) do
+        if #current == 0 then
+            break
+        end
+        local nextRoles = {}
+        for _, r in ipairs(current) do
+            for _, child in ipairs(r.roles) do
+                if not seen[child.name] then
+                    seen[child.name] = true
+                    table.insert(res, child.name)
+                    table.insert(nextRoles, child)
+                end
+            end
+        end
+        current = nextRoles
+    end
+    return res
 end
 
 --  * getRoles gets the roles that a subject inherits. domain is a prefix to the roles.

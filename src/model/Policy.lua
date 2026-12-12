@@ -21,6 +21,11 @@ local Log = require("src/util/Log")
 -- model's struct is map<string, map<string, Assertion>>
 local Policy = {}
 
+-- bumpPolicyVersion records that the rules of an assertion changed.
+local function bumpPolicyVersion(ast)
+    ast.policyVersion = (ast.policyVersion or 0) + 1
+end
+
 function Policy:new()
     local o = {}
     o.logger = Log.getLogger()
@@ -124,6 +129,7 @@ function Policy:clearPolicy()
         for _, v in pairs(self.model["p"]) do
             v.policy = {}
             v.policyMap = {}
+            bumpPolicyVersion(v)
         end
     end
 
@@ -131,6 +137,7 @@ function Policy:clearPolicy()
         for _, v in pairs(self.model["g"]) do
             v.policy = {}
             v.policyMap = {}
+            bumpPolicyVersion(v)
         end
     end
 end
@@ -248,6 +255,7 @@ function Policy:addPolicy(sec, ptype, rule)
                 self.model[sec][ptype].policyMap[Util.policyKey(rule)] = i
             end
         end
+        bumpPolicyVersion(self.model[sec][ptype])
         return true
     end
     return false
@@ -299,6 +307,7 @@ function Policy:updatePolicy(sec, ptype, oldRule, newRule)
     self.model[sec][ptype].policyMap[key] = nil
     local tempKey = Util.policyKey(newRule)
     self.model[sec][ptype].policyMap[tempKey] = index
+    bumpPolicyVersion(self.model[sec][ptype])
     return true
 end
 
@@ -328,6 +337,7 @@ function Policy:updatePolicies(sec, ptype, oldRules, newRules)
         ast.policy[indexes[i]] = newRule
         ast.policyMap[Util.policyKey(newRule)] = indexes[i]
     end
+    bumpPolicyVersion(ast)
 
     return true
 end
@@ -366,6 +376,7 @@ function Policy:updateFilteredPolicies(sec, ptype, fieldIndex, fieldValues,newRu
 
     if res then
         self.model[sec][ptype].policy = tmp
+        bumpPolicyVersion(self.model[sec][ptype])
     end
     return res, effects
 end
@@ -389,6 +400,7 @@ function Policy:removePolicy(sec, ptype, rule)
             local tempKey = Util.policyKey(self.model[sec][ptype].policy[i])
             self.model[sec][ptype].policyMap[tempKey] = i
         end
+        bumpPolicyVersion(self.model[sec][ptype])
         return true
     end
     return false
@@ -449,6 +461,7 @@ function Policy:removePoliciesWithEffected(sec, ptype, rules)
     for i = length, size + 1, -1 do
         policy[i] = nil
     end
+    bumpPolicyVersion(assertion)
     return effected
 end
 
@@ -490,6 +503,7 @@ function Policy:removeFilteredPolicy(sec, ptype, fieldIndex, fieldValues)
     end
     if #tmp ~= #self.model[sec][ptype].policy then
         self.model[sec][ptype].policy = tmp
+        bumpPolicyVersion(self.model[sec][ptype])
     end
     return res, effects
 end
