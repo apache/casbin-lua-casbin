@@ -317,17 +317,25 @@ function Model:sortPoliciesByPriority()
                 break
             end
         end
-        if ast.priorityIndex == -1 then
-            return
+        if ast.priorityIndex > 0 then
+            -- Sort numerically and keep the order of rules with equal priorities, like Go's sort.SliceStable.
+            local entries = {}
+            for i, policy in ipairs(ast.policy) do
+                entries[i] = {policy = policy, priority = tonumber(policy[ast.priorityIndex]) or math.huge, index = i}
+            end
+            table.sort(entries, function (a, b)
+                if a.priority ~= b.priority then
+                    return a.priority < b.priority
+                end
+                return a.index < b.index
+            end)
+            for i, entry in ipairs(entries) do
+                ast.policy[i] = entry.policy
+                ast.policyMap[Util.policyKey(entry.policy)] = i
+            end
+            ast.policyVersion = (ast.policyVersion or 0) + 1
         end
-        table.sort(ast.policy, function (a, b)
-        return a[ast.priorityIndex] < b[ast.priorityIndex]
-        end)
-        for i,policy in pairs(ast.policy) do
-            ast.policyMap[Util.policyKey(policy)]=i
-        end
-        ast.policyVersion = (ast.policyVersion or 0) + 1
-     end
+    end
 end
 
 function Model:copy()

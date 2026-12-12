@@ -108,6 +108,37 @@ m = r.sub == p.sub && r.obj == p.obj && r.act == p.act]])
         end
     end)
 
+    it("test sortPoliciesByPriority sorts every policy type", function ()
+        local m = Model:new()
+        m:loadModelFromText([[
+[request_definition]
+r = sub, obj, act
+[policy_definition]
+p = sub, obj, act
+p2 = priority, sub, obj, act
+[policy_effect]
+e = some(where (p.eft == allow))
+[matchers]
+m = r.sub == p.sub && r.obj == p.obj && r.act == p.act]])
+        local p2 = {
+            {"10", "alice", "data1", "read"},
+            {"9", "bob", "data1", "read"},
+            {"10", "carol", "data1", "read"},
+            {"1", "dave", "data1", "read"},
+            {"9", "eve", "data1", "read"},
+        }
+        for _, rule in ipairs(p2) do
+            table.insert(m.model["p"]["p2"].policy, rule)
+        end
+        table.insert(m.model["p"]["p"].policy, {"alice", "data1", "read"})
+        m:sortPoliciesByPriority()
+
+        assert.are.same({p2[4], p2[2], p2[5], p2[1], p2[3]}, m.model["p"]["p2"].policy)
+        for i, rule in ipairs(m.model["p"]["p2"].policy) do
+            assert.are.equal(i, m.model["p"]["p2"].policyMap[Util.policyKey(rule)])
+        end
+    end)
+
     it("test addPoliciesWithAffected", function ()
         local m = Model:new()
         m:loadModel(basic_path)
