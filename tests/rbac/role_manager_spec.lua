@@ -360,6 +360,28 @@ describe("DefaultRoleManager tests", function ()
         assert.is.False(rm:hasLink("u3", "g2", "domain3"))
     end)
 
+    it("test domain pattern does not create roles", function ()
+        local rm = DefaultRoleManager:new(10)
+        rm:addDomainMatchingFunc(BuiltInFunctions.keyMatch2)
+        rm:addLink("u1", "g1", "*")
+        rm:addLink("u2", "g2", "domain1")
+
+        local function count()
+            local n = 0
+            for _ in pairs(rm.allRoles) do
+                n = n + 1
+            end
+            return n
+        end
+        local before = count()
+        assert.is.True(rm:hasLink("u1", "g1", "domain2"))
+        assert.is.False(rm:hasLink("u1", "g2", "domain2"))
+        assert.are.same({}, rm:getRoles("u1", "domain2"))
+        assert.are.same({"g1"}, rm:getRoles("u1", "*"))
+        assert.are.same({"u1"}, rm:getUsers("g1", "*"))
+        assert.are.equal(before, count())
+    end)
+
     it("test all matching functions", function ()
         local rm = DefaultRoleManager:new(10)
         rm:addMatchingFunc(BuiltInFunctions.keyMatch2)

@@ -312,9 +312,7 @@ function DefaultRoleManager:getRoles(name, ...)
         return {}
     end
 
-    local roles = self:createRole(name, domain):getRoles()
-
-    return roles
+    return role:getRoles()
 end
 
 -- getUsers gets the users that inherits a subject.
@@ -365,10 +363,7 @@ function DefaultRoleManager:roleDomainWrapper(name, domain)
     end
 
     local role = Role:new(name, domain)
-    if not self:hasRole(role) then
-        return role
-    end
-    return self:createRole(name, domain)
+    return self.allRoles[role:getKey()] or role
 end
 
 function DefaultRoleManager:twoRoleDomainWrapper(name1, name2, domain)
