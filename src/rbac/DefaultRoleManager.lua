@@ -253,19 +253,31 @@ end
 ]]
 function DefaultRoleManager:getLinkedRoles(name, domain)
     domain = domain or ""
-    if self.matchingFunc or self.domainMatchingFunc or self.ambiguousKeys then
+    if self.matchingFunc or self.ambiguousKeys then
         return nil
     end
 
-    local res = {name}
-    local role = self.allRoles[Role.key(name, domain)]
-    if not role then
-        return res
+    -- Like hasLink, start from the roles named name in every domain that domain matches.
+    local current = {}
+    local seen = {}
+    if self.domainMatchingFunc then
+        for _, r in pairs(self.allRoles) do
+            if r.name == name and self.domainMatchingFunc(domain, r.domain) then
+                table.insert(current, r)
+                seen[r] = true
+            end
+        end
+    else
+        local role = self.allRoles[Role.key(name, domain)]
+        if role then
+            current = {role}
+            seen[role] = true
+        end
     end
 
+    local res = {name}
+    local names = {[name] = true}
     -- Role:hasRole checks the direct roles once more after the level reaches 0.
-    local seen = {[name] = true}
-    local current = {role}
     for _ = 0, math.max(self.maxHierarchyLevel, 0) do
         if #current == 0 then
             break
@@ -273,10 +285,19 @@ function DefaultRoleManager:getLinkedRoles(name, domain)
         local nextRoles = {}
         for _, r in ipairs(current) do
             for _, child in ipairs(r.roles) do
-                if not seen[child.name] then
-                    seen[child.name] = true
-                    table.insert(res, child.name)
+                if not seen[child] then
+                    seen[child] = true
                     table.insert(nextRoles, child)
+                    local matched
+                    if self.domainMatchingFunc then
+                        matched = self.domainMatchingFunc(domain, child.domain)
+                    else
+                        matched = child.domain == domain
+                    end
+                    if matched and not names[child.name] then
+                        names[child.name] = true
+                        table.insert(res, child.name)
+                    end
                 end
             end
         end

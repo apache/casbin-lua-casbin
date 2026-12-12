@@ -122,6 +122,7 @@ e = some(where (p.eft == allow))
 [matchers]
 m = g(r.sub, p.sub) && keyMatch(r.obj, p.obj) && r.act == p.act]]},
     {name = "domains", indexed = true, domains = true, model = domainModel},
+    {name = "domain-pattern", indexed = true, domains = true, domainPattern = true, model = domainModel},
 }
 
 -- newRandom returns a deterministic generator of integers in [0, n).
@@ -175,6 +176,9 @@ local function runSeed(c, seed)
     if c.pattern then
         e:AddNamedMatchingFunc("g", BuiltInFunctions.keyMatch)
     end
+    if c.domainPattern then
+        e:AddNamedDomainMatchingFunc("g", BuiltInFunctions.keyMatch)
+    end
 
     local rnd = newRandom(seed)
     local function pick(prefix, n)
@@ -214,6 +218,9 @@ local function runSeed(c, seed)
         end
         if c.domains then
             table.insert(link, pick("d", 3))
+            if c.domainPattern and rnd(4) == 0 then
+                link[3] = "d*"
+            end
         end
         table.insert(links, link)
     end
@@ -438,5 +445,21 @@ m = r.sub == p.sub && eval(p.act)]])
         assert.are.same({"n1"}, rm:getLinkedRoles("n1"))
         rm.matchingFunc = BuiltInFunctions.keyMatch
         assert.is_nil(rm:getLinkedRoles("n1"))
+
+        rm = DefaultRoleManager:new(2, nil, BuiltInFunctions.keyMatch)
+        rm:addLink("a", "b", "*")
+        rm:addLink("b", "c", "d1")
+        rm:addLink("c", "d", "d2")
+        rm:addLink("c", "e", "*")
+        rm:addLink("e", "f", "d1")
+        for _, domain in ipairs({"d1", "d2", "*"}) do
+            local names = {}
+            for _, n in ipairs(rm:getLinkedRoles("a", domain)) do
+                names[n] = true
+            end
+            for _, n in ipairs({"a", "b", "c", "d", "e", "f"}) do
+                assert.are.equal(rm:hasLink("a", n, domain), names[n] == true)
+            end
+        end
     end)
 end)

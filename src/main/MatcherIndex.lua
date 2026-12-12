@@ -273,6 +273,11 @@ local function linkedNames(model, term, name, rvals)
     if type(rm) ~= "table" or getmetatable(rm) ~= DefaultRoleManager or rm.hasLink ~= DefaultRoleManager.hasLink then
         return nil
     end
+    if rm.domainMatchingFunc then
+        -- An error from the matching function is left to the full scan to report.
+        local ok, names = pcall(rm.getLinkedRoles, rm, name, domain)
+        return ok and names or nil
+    end
     return rm:getLinkedRoles(name, domain)
 end
 
