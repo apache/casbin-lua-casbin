@@ -176,6 +176,9 @@ local function runSeed(c, seed)
     if c.pattern then
         e:AddNamedMatchingFunc("g", BuiltInFunctions.keyMatch)
     end
+    if c.priority then
+        e.model:sortPoliciesByPriority()
+    end
     if c.domainPattern then
         e:AddNamedDomainMatchingFunc("g", BuiltInFunctions.keyMatch)
     end
@@ -239,11 +242,6 @@ local function runSeed(c, seed)
         table.insert(rules, newRule())
     end
     e:AddPolicies(rules)
-    -- Like loadPolicy, sort once the rules are in: Policy:addPolicy misplaces
-    -- rules after the priority index is known.
-    if c.priority then
-        e.model:sortPoliciesByPriority()
-    end
     if c.subjectPriority then
         e.model:sortPoliciesBySubjectHierarchy()
     end
