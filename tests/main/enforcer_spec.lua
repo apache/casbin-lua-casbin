@@ -499,6 +499,21 @@ describe("Enforcer tests", function ()
         assert.is.Same({"bob", "data2", "write", "deny"}, test(e, "bob", "data2", "write"))
     end)
 
+    it("setEffector test", function ()
+        local e = Enforcer:new(path .. "/examples/basic_model.conf", path .. "/examples/basic_policy.csv")
+        assert.is.False(e:enforce("alice", "data2", "read"))
+
+        local calls = 0
+        e:setEffector({mergeEffects = function(_, expr, effects)
+            calls = calls + 1
+            assert.are.equal("some(where (p_eft == allow))", expr)
+            assert.are.equal(2, #effects)
+            return true, -1
+        end})
+        assert.is.True(e:enforce("alice", "data2", "read"))
+        assert.are.equal(1, calls)
+    end)
+
     it("newEnforcerFromText test", function ()
         local modelText = [[
             [request_definition]

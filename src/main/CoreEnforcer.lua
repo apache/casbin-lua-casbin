@@ -600,7 +600,8 @@ function CoreEnforcer:enforceEx(...)
         end
     end
     
-    local finalResult, explainIndex = DefaultEffector:mergeEffects(self.model.model["e"]["e"].value, policyEffects)
+    local eft = self.eft or DefaultEffector
+    local finalResult, explainIndex = eft:mergeEffects(self.model.model["e"]["e"].value, policyEffects)
     if candidates and explainIndex ~= -1 then
         explainIndex = candidates[explainIndex]
     end
