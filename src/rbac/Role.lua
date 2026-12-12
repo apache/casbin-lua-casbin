@@ -34,11 +34,14 @@ function Role:new(name, domain)
     return o
 end
 
+-- key returns the key of a role, prefixed with the length of the domain so that no two roles share a key.
+function Role.key(name, domain)
+    domain = domain or ""
+    return #domain .. ":" .. domain .. ":" .. name
+end
+
 function Role:getKey()
-    if self.domain and self.domain ~= "" then
-        return self.domain .. "::" .. self.name
-    end
-    return self.name
+    return Role.key(self.name, self.domain)
 end
 
 function Role:addRole(role)

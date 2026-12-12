@@ -102,16 +102,11 @@ end
 
 function DefaultRoleManager:createRole(name, domain)
     local role = Role:new(name, domain)
-    local key
-    if domain and domain ~= "" then
-        key = domain .. "::" .. name
-    else
-        key = name
-    end
-    
+    local key = role:getKey()
+
     if not self.allRoles[key] then
         self.allRoles[key] = role
-        if type(name) ~= "string" or type(domain) ~= "string" or string.find(name, "::", 1, true) or string.find(domain, "::", 1, true) then
+        if type(name) ~= "string" or type(role.domain) ~= "string" then
             self.ambiguousKeys = true
         end
     end
@@ -254,21 +249,16 @@ end
      * getLinkedRoles returns name and every role that name inherits, that is,
      * exactly the names n for which hasLink(name, n, domain) is true. Unlike
      * hasLink, it creates no roles. It returns nil when a matching function is
-     * set, or when a name or domain holds "::" and role keys can be ambiguous.
+     * set, or when a role name is not a string and role keys can be ambiguous.
 ]]
 function DefaultRoleManager:getLinkedRoles(name, domain)
     domain = domain or ""
-    if self.matchingFunc or self.domainMatchingFunc or self.ambiguousKeys
-        or string.find(name, "::", 1, true) or string.find(domain, "::", 1, true) then
+    if self.matchingFunc or self.domainMatchingFunc or self.ambiguousKeys then
         return nil
     end
 
     local res = {name}
-    local key = name
-    if domain ~= "" then
-        key = domain .. "::" .. name
-    end
-    local role = self.allRoles[key]
+    local role = self.allRoles[Role.key(name, domain)]
     if not role then
         return res
     end
