@@ -256,6 +256,40 @@ describe("DefaultRoleManager tests", function ()
         assert.is.True(rm:hasLink("u1", "root"))
     end)
 
+    it("test hasLink on a dense cyclic graph", function ()
+        local rm = DefaultRoleManager:new(10)
+        for i = 1, 20 do
+            for j = 1, 20 do
+                if i ~= j then
+                    rm:addLink("n" .. i, "n" .. j)
+                end
+            end
+        end
+        rm:addLink("t", "u")
+        assert.is.False(rm:hasLink("n1", "t"))
+        assert.is.True(rm:hasLink("n1", "n20"))
+    end)
+
+    it("test hasLink hierarchy level", function ()
+        local rm = DefaultRoleManager:new(2)
+        rm:addLink("a", "b")
+        rm:addLink("b", "c")
+        rm:addLink("c", "d")
+        rm:addLink("d", "e")
+        rm:addLink("a", "c")
+        assert.is.True(rm:hasLink("a", "d"))
+        assert.is.True(rm:hasLink("a", "e"))
+        assert.is.True(rm:hasLink("b", "e"))
+        assert.is.False(rm:hasLink("b", "f"))
+
+        rm = DefaultRoleManager:new(1)
+        rm:addLink("a", "b")
+        rm:addLink("b", "c")
+        rm:addLink("c", "d")
+        assert.is.True(rm:hasLink("a", "c"))
+        assert.is.False(rm:hasLink("a", "d"))
+    end)
+
     it("test toString", function ()
         local rm = DefaultRoleManager:new(10)
         rm:addLink("u1", "g1")

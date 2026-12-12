@@ -59,22 +59,35 @@ function Role:deleteRole(role)
     end
 end
 
+-- hasRole determines whether role is a direct role of self or of a role within hierarchyLevel links of self.
 function Role:hasRole(role, hierarchyLevel, matchingFunc, domainMatchingFunc)
-    if self:hasDirectRole(role, matchingFunc, domainMatchingFunc) then
-        return true
-    end
-
-    if hierarchyLevel <= 0 then
-        return false
-    end
-
-    for _, r in pairs(self.roles) do
-        if r:hasRole(role, hierarchyLevel - 1, matchingFunc, domainMatchingFunc) then
-            return true
+    local visited = {[self] = true}
+    local current = {self}
+    while true do
+        for _, r in ipairs(current) do
+            if r:hasDirectRole(role, matchingFunc, domainMatchingFunc) then
+                return true
+            end
         end
-    end
+        if hierarchyLevel <= 0 then
+            return false
+        end
 
-    return false
+        local nextRoles = {}
+        for _, r in ipairs(current) do
+            for _, child in pairs(r.roles) do
+                if not visited[child] then
+                    visited[child] = true
+                    table.insert(nextRoles, child)
+                end
+            end
+        end
+        if #nextRoles == 0 then
+            return false
+        end
+        current = nextRoles
+        hierarchyLevel = hierarchyLevel - 1
+    end
 end
 
 function Role:hasDirectRole(role, matchingFunc, domainMatchingFunc)
