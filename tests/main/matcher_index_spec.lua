@@ -137,8 +137,7 @@ local function newEnforcer(text)
     local m = Model:new()
     m:loadModelFromText(text)
     local e = Enforcer:new(m)
-    -- enforceEx only reports the matched rule when logging is enabled.
-    e:setLogger({enabled = true, info = function() end})
+    e:setLogger({enabled = false, info = function() end})
     e:buildRoleLinks()
     return e
 end

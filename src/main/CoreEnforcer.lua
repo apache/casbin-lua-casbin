@@ -607,6 +607,10 @@ function CoreEnforcer:enforceEx(...)
     end
 
     local explainPolicy = {}
+    local policy = self.model.model["p"]["p"].policy
+    if explainIndex ~= -1 and #policy >= explainIndex then
+        explainPolicy = Util.deepCopy(policy[explainIndex])
+    end
 
     -- Logging request
     if self.logger.enabled then
@@ -620,11 +624,9 @@ function CoreEnforcer:enforceEx(...)
         end
         req = string.sub(req, 1, -3)
         req = req .. " ---> " .. tostring(finalResult) .. "\n"
-        if explainIndex~=-1 and #self.model.model["p"]["p"].policy>=explainIndex then
+        if explainIndex~=-1 and #policy>=explainIndex then
             req = req .. "Hit Policy: "
-            req = req .. Util.printTable(self.model.model["p"]["p"].policy[explainIndex])
-
-            explainPolicy = Util.deepCopy(self.model.model["p"]["p"].policy[explainIndex])
+            req = req .. Util.printTable(policy[explainIndex])
         end
 
         self.logger:info(req)
