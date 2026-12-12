@@ -16,6 +16,7 @@
 -- under the License.
 
 local Model = require("src.model.Model")
+local Util = require("src.util.Util")
 local path = os.getenv("PWD") or io.popen("cd"):read()
 
 local basic_path  = path .. "/examples/basic_model.conf"
@@ -72,6 +73,39 @@ describe("model tests", function()
         m:addPolicy("p", "p", rule)
 
         assert.is.True(m:hasPolicy("p", "p", rule))
+    end)
+
+    it("test addPolicy keeps rules sorted by priority", function ()
+        local m = Model:new()
+        m:loadModelFromText([[
+[request_definition]
+r = sub, obj, act
+[policy_definition]
+p = priority, sub, obj, act, eft
+[policy_effect]
+e = priority(p.eft) || deny
+[matchers]
+m = r.sub == p.sub && r.obj == p.obj && r.act == p.act]])
+        m:sortPoliciesByPriority()
+
+        m:addPolicy("p", "p", {"10", "alice", "data1", "read", "allow"})
+        m:addPolicy("p", "p", {"2", "bob", "data1", "read", "allow"})
+        m:addPolicy("p", "p", {"10", "carol", "data1", "read", "allow"})
+        m:addPolicy("p", "p", {"1", "dave", "data1", "read", "allow"})
+        m:addPolicy("p", "p", {"5", "eve", "data1", "read", "allow"})
+
+        local policy = m.model["p"]["p"].policy
+        assert.is_nil(policy[0])
+        assert.are.same({
+            {"1", "dave", "data1", "read", "allow"},
+            {"2", "bob", "data1", "read", "allow"},
+            {"5", "eve", "data1", "read", "allow"},
+            {"10", "alice", "data1", "read", "allow"},
+            {"10", "carol", "data1", "read", "allow"},
+        }, policy)
+        for i, rule in ipairs(policy) do
+            assert.are.equal(i, m.model["p"]["p"].policyMap[Util.policyKey(rule)])
+        end
     end)
 
     it("test addPoliciesWithAffected", function ()

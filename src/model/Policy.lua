@@ -234,25 +234,24 @@ end
 ]]
 function Policy:addPolicy(sec, ptype, rule)
     if not self:hasPolicy(sec, ptype, rule) then
-        table.insert(self.model[sec][ptype].policy, rule)
-        self.model[sec][ptype].policyMap[Util.policyKey(rule)] = #self.model[sec][ptype].policy
-        if sec == "p" and self.model[sec][ptype].priorityIndex > 0 then
-            local idxInsert=tonumber(rule[self.model[sec][ptype].priorityIndex])
-            if rule[self.model[sec][ptype].priorityIndex]~= nil then
-                local i = #self.model[sec][ptype].policy-1
-                for j = i, 1, -1 do
-                    local idx=tonumber(self.model[sec][ptype].policy[i+1][self.model[sec][ptype].priorityIndex])
-                    if idx < idxInsert then
-                        self.model[sec][ptype].policy[i+1] = self.model[sec][ptype].policy[i]
-                        self.model[sec][ptype].policyMap[Util.policyKey(self.model[sec][ptype].policy[i+1])] = i+1
-                    else
-                        i = j
+        local ast = self.model[sec][ptype]
+        table.insert(ast.policy, rule)
+        ast.policyMap[Util.policyKey(rule)] = #ast.policy
+        if sec == "p" and ast.priorityIndex > 0 then
+            local idxInsert = tonumber(rule[ast.priorityIndex])
+            if idxInsert then
+                local i = #ast.policy
+                while i > 1 do
+                    local idx = tonumber(ast.policy[i - 1][ast.priorityIndex])
+                    if not idx or idx <= idxInsert then
                         break
                     end
-                    i = j
+                    ast.policy[i] = ast.policy[i - 1]
+                    ast.policyMap[Util.policyKey(ast.policy[i])] = i
+                    i = i - 1
                 end
-                self.model[sec][ptype].policy[i] = rule
-                self.model[sec][ptype].policyMap[Util.policyKey(rule)] = i
+                ast.policy[i] = rule
+                ast.policyMap[Util.policyKey(rule)] = i
             end
         end
         bumpPolicyVersion(self.model[sec][ptype])
