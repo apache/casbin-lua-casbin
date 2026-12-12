@@ -207,26 +207,15 @@ local function runSeed(c, seed)
     end
 
     local links = {}
-    if c.subjectPriority then
-        -- The subject hierarchy has to be acyclic and hold every subject.
-        for i = 0, 29 do
-            table.insert(links, {"u" .. i, pick("r", 20)})
+    for _ = 1, c.pattern and 20 or 100 do
+        local link = {subject(), pick("r", 20)}
+        if rnd(4) ~= 0 and link[1] ~= "r*" then
+            link[1] = pick("u", 30)
         end
-        for i = 0, 18 do
-            table.insert(links, {"r" .. i, "r" .. tostring(i + 1 + rnd(19 - i))})
+        if c.domains then
+            table.insert(link, pick("d", 3))
         end
-    else
-        -- Role:hasRole walks every path, so the role graph is kept sparse.
-        for _ = 1, c.pattern and 20 or 100 do
-            local link = {subject(), pick("r", 20)}
-            if rnd(4) ~= 0 and link[1] ~= "r*" then
-                link[1] = pick("u", 30)
-            end
-            if c.domains then
-                table.insert(link, pick("d", 3))
-            end
-            table.insert(links, link)
-        end
+        table.insert(links, link)
     end
     e:AddGroupingPolicies(links)
     if e.model.model["g"]["g2"] then
@@ -270,7 +259,7 @@ local function runSeed(c, seed)
             end
             enforceBoth(e, request)
 
-            if not c.subjectPriority and rnd(20) == 0 then
+            if rnd(20) == 0 then
                 e:RemoveGroupingPolicy(links[rnd(#links) + 1])
             end
             if rnd(20) == 0 then

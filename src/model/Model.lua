@@ -244,25 +244,29 @@ local function getSubjectHierarchyMap(policies)
         end
         subjectHierarchyMap[child] = 1
     end
-    local queue = {  }
+    local nodeCount = 0
+    for _ in pairs(subjectHierarchyMap) do
+        nodeCount = nodeCount + 1
+    end
     for k, v in pairs(subjectHierarchyMap) do
         if v == 0 then
-            local root = k
+            -- Levels past nodeCount only occur on cycles, where the walk would never end.
+            local queue = {k}
             local lv = 0
-            table.insert(queue,root)
-            while #queue~=0 do
-                local sz=#queue
-                for i=1,sz do
-                    local node=queue[1]
-                    table.remove(queue,1)
+            while #queue ~= 0 and lv < nodeCount do
+                local nextQueue = {}
+                local queued = {}
+                for _, node in ipairs(queue) do
                     subjectHierarchyMap[node] = lv
-                    if policyMap[node]~=nil then
-                        for _,child in pairs(policyMap[node]) do
-                            table.insert(queue,child)
+                    for _, child in ipairs(policyMap[node] or {}) do
+                        if not queued[child] then
+                            queued[child] = true
+                            table.insert(nextQueue, child)
                         end
                     end
                 end
-                lv=lv+1
+                queue = nextQueue
+                lv = lv + 1
             end
         end
     end
@@ -287,19 +291,24 @@ function Model:sortPoliciesBySubjectHierarchy()
         if err ~= nil then
             return err
         end
-        table.sort(assertion.policy, function(i, j)
-            local domain1, domain2 = "", ""
+        -- Subjects missing from g are at level 0, and rules on the same level keep their order, like Go.
+        local entries = {}
+        for i, policy in ipairs(assertion.policy) do
+            local domain = ""
             if domainIndex ~= -1 then
-                domain1 = i[domainIndex]
-                domain2 = j[domainIndex]
+                domain = policy[domainIndex]
             end
-            local name1, name2 =domain1.."::"..i[subIndex], domain2.."::".. j[subIndex]
-            local p1 = subjectHierarchyMap[name1]
-            local p2 = subjectHierarchyMap[name2]
-            return p1 > p2
+            entries[i] = {policy = policy, level = subjectHierarchyMap[domain .. "::" .. policy[subIndex]] or 0, index = i}
+        end
+        table.sort(entries, function(a, b)
+            if a.level ~= b.level then
+                return a.level > b.level
+            end
+            return a.index < b.index
         end)
-        for i, policy in pairs(assertion.policy) do
-            assertion.policyMap[Util.policyKey(policy)] = i
+        for i, entry in ipairs(entries) do
+            assertion.policy[i] = entry.policy
+            assertion.policyMap[Util.policyKey(entry.policy)] = i
         end
         assertion.policyVersion = (assertion.policyVersion or 0) + 1
     end

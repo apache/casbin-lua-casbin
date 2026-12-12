@@ -139,6 +139,37 @@ m = r.sub == p.sub && r.obj == p.obj && r.act == p.act]])
         end
     end)
 
+    it("test sortPoliciesBySubjectHierarchy with cycles and subjects missing from g", function ()
+        local m = Model:new()
+        m:loadModelFromText([[
+[request_definition]
+r = sub, obj, act
+[policy_definition]
+p = sub, obj, act, eft
+[role_definition]
+g = _, _
+[policy_effect]
+e = subjectPriority(p.eft) || deny
+[matchers]
+m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act]])
+        m:addPolicy("g", "g", {"bob", "top"})
+        m:addPolicy("g", "g", {"a", "bob"})
+        m:addPolicy("g", "g", {"bob", "a"})
+        local rules = {
+            {"top", "data1", "read", "allow"},
+            {"carol", "data1", "read", "deny"},
+            {"bob", "data1", "read", "allow"},
+            {"a", "data1", "read", "deny"},
+            {"dave", "data1", "read", "allow"},
+        }
+        for _, rule in ipairs(rules) do
+            m:addPolicy("p", "p", rule)
+        end
+
+        assert.is_nil(m:sortPoliciesBySubjectHierarchy())
+        assert.are.same({rules[4], rules[3], rules[1], rules[2], rules[5]}, m.model["p"]["p"].policy)
+    end)
+
     it("test addPoliciesWithAffected", function ()
         local m = Model:new()
         m:loadModel(basic_path)
