@@ -16,6 +16,7 @@
 -- under the License.
 
 local DefaultRoleManager = require("src.rbac.DefaultRoleManager")
+local Role = require("src.rbac.Role")
 local Util = require("src.util.Util")
 local BuiltInFunctions = require("src.util.BuiltInFunctions")
 
@@ -288,6 +289,17 @@ describe("DefaultRoleManager tests", function ()
         rm:addLink("c", "d")
         assert.is.True(rm:hasLink("a", "c"))
         assert.is.False(rm:hasLink("a", "d"))
+    end)
+
+    it("test deleteRole removes every matching role", function ()
+        local role = Role:new("u1")
+        table.insert(role.roles, Role:new("g1"))
+        table.insert(role.roles, Role:new("g1"))
+        table.insert(role.roles, Role:new("g2"))
+        table.insert(role.roles, Role:new("g1", "domain1"))
+        role:deleteRole(Role:new("g1"))
+        assert.are.same({"g2", "g1"}, role:getRoles())
+        assert.are.equal("domain1", role.roles[2].domain)
     end)
 
     it("test toString", function ()

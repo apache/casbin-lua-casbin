@@ -52,7 +52,8 @@ function Role:addRole(role)
 end
 
 function Role:deleteRole(role)
-    for k, r in pairs(self.roles) do
+    for k = #self.roles, 1, -1 do
+        local r = self.roles[k]
         if r.name == role.name and r.domain == role.domain then
             table.remove(self.roles, k)
         end
