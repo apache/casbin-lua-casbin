@@ -21,7 +21,9 @@ under the License.
 
 The tag workflow only prepares unsigned review input as a CI artifact. It has
 read-only repository permissions and no LuaRocks credentials. Branch pushes,
-RC tags, final tags, manual dispatch and retries do not publish a release.
+RC tags and final tags do not publish a release. LuaRocks publication only
+happens through the manual `Publish approved LuaRocks package` workflow
+described below.
 
 ## Prepare and review a candidate
 
@@ -58,18 +60,21 @@ Only after both approvals, and with the release manager's authorization:
    to the ASF release distribution at `incubator/casbin/lua/1.47.0/`. Confirm
    the public downloads match the voted hashes. Do not regenerate the archive
    from the final tag. The final tag must point to the voted source commit.
-2. Download the approved archive and verify its checksum/signature. Extract the
-   rockspec template from it, retaining its ASF source URL and source directory,
-   and name it `casbin-1.47.0-1.rockspec`. Before upload, run `luarocks pack` and
-   verify that the resulting source rock embeds the exact approved tarball;
-   also install it in a clean consumer and review its contents. Check that the
-   package/version has not already been published.
-3. An authorized LuaRocks administrator uploads that reviewed rockspec with
-   `luarocks upload casbin-1.47.0-1.rockspec --skip-pack`. Supply credentials
-   through the administrator's normal secure mechanism. Never use `--force`.
-   If a retry finds an existing version, compare its source and metadata first;
-   do not overwrite it. Registry control and ASF distribution permissions are
-   separate prerequisites.
+2. Run the `Publish approved LuaRocks package` workflow from `master` with the
+   version and the voted source SHA-512, without `rockspec_sha512`. It verifies
+   the ASF signature and the final tag, extracts `casbin-1.47.0-1.rockspec`
+   from the approved archive (keeping its ASF source URL and source directory),
+   runs `luarocks pack` and checks that the source rock embeds the exact
+   approved tarball and rockspec. Review the printed rockspec SHA-512 and
+   install the same rockspec in a clean consumer.
+3. Run the workflow again with `rockspec_sha512` set to that digest. It uploads
+   the rockspec together with the verified source rock using the repository's
+   `LUAROCKS_API_KEY`. The source rock is required: the rockspec URL points to
+   downloads.apache.org, which drops the release once a newer one supersedes it.
+   LuaRocks refuses an existing revision; never use `--force`. If a retry finds
+   an existing version, compare its source and metadata first; do not overwrite
+   it. Registry control and ASF distribution permissions are separate
+   prerequisites.
 4. If creating a GitHub Release, attach the voted originals, include the
    incubation disclaimer below, and link the official ASF source, KEYS and
    [verification instructions](https://www.apache.org/info/verification.html).
