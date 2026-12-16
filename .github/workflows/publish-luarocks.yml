@@ -81,11 +81,25 @@ jobs:
           grep -Fx "version = \"$VERSION-1\"" "$spec"
           grep -Fx "   url = \"$url\"," "$spec"
           sha512sum "$spec"
-      - name: Verify the source rock without credentials
+      - name: Install LuaRocks
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y luarocks
+          sudo apt-get install -y lua5.1 liblua5.1-0-dev lua-sec make zip unzip
+          # Ubuntu 24.04's LuaRocks 3.8 needs an external JSON library and
+          # repacks the source even when given the verified .src.rock.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://luarocks.org/releases/luarocks-3.13.0.tar.gz -o luarocks.tar.gz
+          echo "245bf6ec560c042cb8948e3d661189292587c5949104677f1eecddc54dbe7e37  luarocks.tar.gz" | sha256sum -c -
+          tar -xzf luarocks.tar.gz
+          cd luarocks-3.13.0
+          ./configure --lua-version=5.1 --prefix="$RUNNER_TEMP/luarocks"
+          make
+          make install
+          echo "$RUNNER_TEMP/luarocks/bin" >> "$GITHUB_PATH"
+      - name: Verify the source rock without credentials
+        run: |
+          set -euo pipefail
           spec="casbin-$VERSION-1.rockspec"
           archive="apache-casbin-lua-$VERSION-incubating-src.tar.gz"
           mkdir pack
